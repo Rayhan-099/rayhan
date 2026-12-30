@@ -1,0 +1,76 @@
+/* ============================================================
+   STRICT 6-FONT SYSTEM — RAYHAN KHAN DIGITAL ARCHIVE
+   Only these six font families are loaded and used site-wide.
+   1. HYWenHei-85W   (Genshin Impact UI / primary readable system)
+   2. Mojangles      (Minecraft pixel typography / games & terminal)
+   3. Silksong       (Trajan Pro — Hollow Knight: Silksong display)
+   4. Cyberpunk      (FontSwan — pure A-Z/a-z sci-fi HUD badges)
+   5. Matisse EB     (NIS-JTC-Win-M9 — Evangelion editorial display)
+   6. Cloister Black (Gothic / medieval / secret codex & accents)
+   ============================================================ */
+
+@font-face {
+  font-family: "HYWenHei-85W";
+  src: url("/fonts/HYWenHei-85W.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Mojangles";
+  src: url("/fonts/Mojangles-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Mojangles";
+  src: url("/fonts/Mojangles-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Silksong";
+  src: url("/fonts/Silksong-Trajan.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Cyberpunk";
+  src: url("/fonts/Cyberpunk.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Matisse EB";
+  src: url("/fonts/Matisse-EB.woff2") format("woff2");
+  font-weight: 400 900;
+  font-style: normal;
+  font-stretch: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Matisse EB";
+  src: url("/fonts/Matisse-EB-Condensed.woff2") format("woff2");
+  font-weight: 400 900;
+  font-style: normal;
+  font-stretch: condensed;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Cloister Black";
+  src: url("/fonts/CloisterBlack.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
