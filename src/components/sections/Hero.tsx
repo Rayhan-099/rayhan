@@ -1,13 +1,16 @@
 "use client";
 
-import React, { useRef, useEffect, useCallback } from "react";
+import React, { useRef, useEffect, useCallback, useState } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { profile } from "@/content/profile";
-import { IconArrowRight, IconCrosshair } from "../ui/CustomIcons";
+import { IconArrowRight } from "../ui/CustomIcons";
 import { Tilt3DCard } from "../ui/Tilt3DCard";
 import { MagneticButton } from "../ui/MagneticButton";
+import { RelicGlyph } from "../ui/RelicGlyph";
+import { useUniverse } from "@/components/providers/UniverseProvider";
+import { soundEngine } from "@/lib/sound";
 
 if (typeof window !== "undefined") {
   gsap.registerPlugin(ScrollTrigger);
@@ -17,23 +20,44 @@ const TOTAL_HERO_FRAMES = 300;
 const STRIDE_DESKTOP = 1;
 const STRIDE_MOBILE = 2;
 
+const DISCIPLINES = [
+  {
+    id: "systems",
+    label: "Systems",
+    line: "Asynchronous FastAPI services, Next.js architectures, and transactional PostgreSQL backbones.",
+    tags: ["FastAPI", "Next.js", "PostgreSQL", "Docker"],
+  },
+  {
+    id: "vision",
+    label: "Vision",
+    line: "Clinical computer vision with Meta DINOv2 ViT, Sentinel SAR rasters, and 60 FPS Edge AI.",
+    tags: ["PyTorch", "DINOv2", "Rasterio", "MediaPipe"],
+  },
+  {
+    id: "agents",
+    label: "Agents",
+    line: "Structured RAG pipelines, multimodal orchestration, and LangGraph agentic workflows.",
+    tags: ["LangGraph", "Gemini", "RAG", "Pytest"],
+  },
+];
+
 export function Hero() {
+  const { setTerminalOpen } = useUniverse();
+  const [discipline, setDiscipline] = useState(DISCIPLINES[0]);
+
   const sectionRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const particleCanvasRef = useRef<HTMLCanvasElement>(null);
   const contentWrapRef = useRef<HTMLDivElement>(null);
   const tickerTopRef = useRef<HTMLDivElement>(null);
   const tickerBottomRef = useRef<HTMLDivElement>(null);
 
-  // In-memory frame buffer cache
   const imagesRef = useRef<HTMLImageElement[]>([]);
   const currentRenderedIndexRef = useRef<number>(-1);
   const targetFrameIndexRef = useRef<number>(0);
   const rafPendingRef = useRef<boolean>(false);
 
-  /**
-   * Render target frame in "cover" aspect ratio mode centered on the canvas
-   */
   const renderFrameToCanvas = useCallback((img: HTMLImageElement) => {
     const canvas = canvasRef.current;
     if (!canvas || !img || !img.complete) return;
@@ -44,7 +68,6 @@ export function Hero() {
     const dpr = Math.min(typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1, 2);
     const displayWidth = canvas.clientWidth;
     const displayHeight = canvas.clientHeight;
-
     if (displayWidth === 0 || displayHeight === 0) return;
 
     const targetWidth = Math.round(displayWidth * dpr);
@@ -78,23 +101,18 @@ export function Hero() {
     ctx.drawImage(img, offsetX, offsetY, drawWidth, drawHeight);
   }, []);
 
-  /**
-   * Coalesced draw scheduler via requestAnimationFrame
-   */
   const requestFrameDraw = useCallback(
     (targetIndex: number) => {
       targetFrameIndexRef.current = targetIndex;
-
       if (!rafPendingRef.current) {
         rafPendingRef.current = true;
         requestAnimationFrame(() => {
           rafPendingRef.current = false;
-          const indexToDraw = targetFrameIndexRef.current;
+          const idx = targetFrameIndexRef.current;
           const images = imagesRef.current;
-
-          if (indexToDraw >= 0 && indexToDraw < images.length && images[indexToDraw]) {
-            renderFrameToCanvas(images[indexToDraw]);
-            currentRenderedIndexRef.current = indexToDraw;
+          if (idx >= 0 && idx < images.length && images[idx]) {
+            renderFrameToCanvas(images[idx]);
+            currentRenderedIndexRef.current = idx;
           }
         });
       }
@@ -102,13 +120,9 @@ export function Hero() {
     [renderFrameToCanvas]
   );
 
-  /**
-   * Preload hero frames with initial priority batch
-   */
+  // Preload hero image sequence frames
   useEffect(() => {
     if (typeof window === "undefined") return;
-
-    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let isCancelled = false;
     const isMobile = window.innerWidth < 768;
     const stride = isMobile ? STRIDE_MOBILE : STRIDE_DESKTOP;
@@ -117,7 +131,6 @@ export function Hero() {
     for (let i = 1; i <= TOTAL_HERO_FRAMES; i += stride) {
       urls.push(`/hero-frames/ezgif-frame-${String(i).padStart(3, "0")}.jpg`);
     }
-
     const finalFrameUrl = `/hero-frames/ezgif-frame-${String(TOTAL_HERO_FRAMES).padStart(3, "0")}.jpg`;
     if (urls[urls.length - 1] !== finalFrameUrl) {
       urls.push(finalFrameUrl);
@@ -130,24 +143,17 @@ export function Hero() {
       if (isCancelled) return;
       loadedImages[index] = img;
       completedCount++;
-
-      // Immediately render frame 0 so the canvas is never empty
       if (index === 0 && canvasRef.current) {
         renderFrameToCanvas(img);
         currentRenderedIndexRef.current = 0;
       }
-
       if (completedCount === urls.length) {
         imagesRef.current = loadedImages;
-        requestAnimationFrame(() => {
-          ScrollTrigger.refresh();
-        });
+        requestAnimationFrame(() => ScrollTrigger.refresh());
       }
     };
 
-    // Load initial 20 frames with highest priority, then load remaining
     const PRIORITY_BATCH = Math.min(25, urls.length);
-
     const loadRemaining = () => {
       if (isCancelled) return;
       for (let idx = PRIORITY_BATCH; idx < urls.length; idx++) {
@@ -173,7 +179,9 @@ export function Hero() {
         onImageLoaded(idx, img);
         if (idx === PRIORITY_BATCH - 1) {
           if ("requestIdleCallback" in window) {
-            (window as unknown as { requestIdleCallback: (cb: () => void) => void }).requestIdleCallback(loadRemaining);
+            (window as unknown as { requestIdleCallback: (cb: () => void) => void }).requestIdleCallback(
+              loadRemaining
+            );
           } else {
             setTimeout(loadRemaining, 100);
           }
@@ -191,30 +199,130 @@ export function Hero() {
     };
   }, [renderFrameToCanvas]);
 
-  /**
-   * Resize listener
-   */
+  // Subtle interactive particle constellation overlay
+  useEffect(() => {
+    const canvas = particleCanvasRef.current;
+    if (!canvas) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const nodes = Array.from({ length: window.innerWidth < 768 ? 22 : 42 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      vx: (Math.random() - 0.5) * 0.00028,
+      vy: (Math.random() - 0.5) * 0.00028,
+      r: 1 + Math.random() * 1.4,
+    }));
+
+    const pointer = { x: -1, y: -1 };
+    let raf = 0;
+    let active = true;
+
+    const resize = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      canvas.width = canvas.clientWidth * dpr;
+      canvas.height = canvas.clientHeight * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    resize();
+
+    const onMove = (e: MouseEvent) => {
+      const rect = canvas.getBoundingClientRect();
+      pointer.x = (e.clientX - rect.left) / rect.width;
+      pointer.y = (e.clientY - rect.top) / rect.height;
+    };
+
+    const draw = () => {
+      if (!active) return;
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      ctx.clearRect(0, 0, w, h);
+
+      for (let i = 0; i < nodes.length; i++) {
+        const n = nodes[i];
+        n.x += n.vx;
+        n.y += n.vy;
+        if (n.x < 0 || n.x > 1) n.vx *= -1;
+        if (n.y < 0 || n.y > 1) n.vy *= -1;
+
+        const dx = n.x - pointer.x;
+        const dy = n.y - pointer.y;
+        const dist = Math.hypot(dx, dy);
+        if (pointer.x >= 0 && dist < 0.16 && dist > 0.001) {
+          n.x += (dx / dist) * 0.0007;
+          n.y += (dy / dist) * 0.0007;
+        }
+
+        const px = n.x * w;
+        const py = n.y * h;
+        ctx.beginPath();
+        ctx.arc(px, py, n.r, 0, Math.PI * 2);
+        ctx.fillStyle = i % 5 === 0 ? "rgba(255, 73, 61, 0.55)" : "rgba(245, 232, 232, 0.25)";
+        ctx.fill();
+
+        for (let j = i + 1; j < nodes.length; j++) {
+          const m = nodes[j];
+          const lx = (n.x - m.x) * w;
+          const ly = (n.y - m.y) * h;
+          const d = Math.hypot(lx, ly);
+          if (d < 130) {
+            ctx.beginPath();
+            ctx.moveTo(px, py);
+            ctx.lineTo(m.x * w, m.y * h);
+            ctx.strokeStyle = `rgba(245, 232, 232, ${(1 - d / 130) * 0.09})`;
+            ctx.lineWidth = 0.7;
+            ctx.stroke();
+          }
+        }
+      }
+
+      raf = requestAnimationFrame(draw);
+    };
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          if (!active) {
+            active = true;
+            raf = requestAnimationFrame(draw);
+          }
+        } else {
+          active = false;
+          cancelAnimationFrame(raf);
+        }
+      },
+      { threshold: 0.05 }
+    );
+    observer.observe(canvas);
+
+    window.addEventListener("resize", resize);
+    window.addEventListener("mousemove", onMove, { passive: true });
+    raf = requestAnimationFrame(draw);
+
+    return () => {
+      active = false;
+      cancelAnimationFrame(raf);
+      observer.disconnect();
+      window.removeEventListener("resize", resize);
+      window.removeEventListener("mousemove", onMove);
+    };
+  }, []);
+
   useEffect(() => {
     const handleResize = () => {
       const idx = currentRenderedIndexRef.current >= 0 ? currentRenderedIndexRef.current : 0;
       const images = imagesRef.current;
-      if (images[idx]) {
-        renderFrameToCanvas(images[idx]);
-      }
+      if (images[idx]) renderFrameToCanvas(images[idx]);
     };
-
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
   }, [renderFrameToCanvas]);
 
-  /**
-   * GSAP ScrollTrigger Sequence + Flowing Text scrub
-   */
   useGSAP(
     () => {
-      const prefersReducedMotion = window.matchMedia(
-        "(prefers-reduced-motion: reduce)"
-      ).matches;
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       if (!sectionRef.current || !stageRef.current) return;
 
       const section = sectionRef.current;
@@ -223,56 +331,35 @@ export function Hero() {
       const tickerTop = tickerTopRef.current;
       const tickerBottom = tickerBottomRef.current;
 
-      if (prefersReducedMotion) {
-        return;
-      }
-
       const applyScrollState = (progress: number) => {
-        const clampedProgress = Math.max(0, Math.min(1, progress));
-
-        // 1. Scrub background canvas frames
-        const totalCount = imagesRef.current.length;
-        if (totalCount > 0) {
-          const targetIndex = Math.max(
-            0,
-            Math.min(totalCount - 1, Math.round(clampedProgress * (totalCount - 1)))
-          );
-          requestFrameDraw(targetIndex);
+        const clamped = Math.max(0, Math.min(1, progress));
+        const total = imagesRef.current.length;
+        if (total > 0) {
+          requestFrameDraw(Math.round(clamped * (total - 1)));
         }
-
-        // 2. Kinetic flowing text marquee layers (counter-drifting)
         if (tickerTop) {
-          const xOffset = -clampedProgress * 320;
-          tickerTop.style.transform = `translate3d(${xOffset.toFixed(1)}px, 0, 0)`;
+          tickerTop.style.transform = `translate3d(${(-clamped * 320).toFixed(1)}px, 0, 0)`;
         }
         if (tickerBottom) {
-          const xOffset = clampedProgress * 280;
-          tickerBottom.style.transform = `translate3d(${xOffset.toFixed(1)}px, 0, 0)`;
+          tickerBottom.style.transform = `translate3d(${(clamped * 280).toFixed(1)}px, 0, 0)`;
         }
-
-        // 3. Multi-Plane Spatial Parallax across typography and portrait (analog-editorial reference)
         const wordFirst = contentWrap?.querySelector<HTMLElement>(".hero-word-first");
         const wordSecond = contentWrap?.querySelector<HTMLElement>(".hero-word-second");
         const portraitStage = contentWrap?.querySelector<HTMLElement>(".hero-portrait-stage");
-
         if (wordFirst) {
-          wordFirst.style.transform = `translate3d(0, ${(-clampedProgress * 42).toFixed(1)}px, 0)`;
+          wordFirst.style.transform = `translate3d(0, ${(-clamped * 42).toFixed(1)}px, 0)`;
         }
         if (portraitStage) {
-          portraitStage.style.transform = `translate3d(0, ${(-clampedProgress * 24).toFixed(1)}px, 0)`;
+          portraitStage.style.transform = `translate3d(0, ${(-clamped * 22).toFixed(1)}px, 0)`;
         }
         if (wordSecond) {
-          wordSecond.style.transform = `translate3d(0, ${(-clampedProgress * 12).toFixed(1)}px, 0)`;
+          wordSecond.style.transform = `translate3d(0, ${(-clamped * 10).toFixed(1)}px, 0)`;
         }
-
-        // 4. Foreground content lift and smooth handoff into About
         if (contentWrap) {
-          if (clampedProgress >= 0.70) {
-            const exitProgress = (clampedProgress - 0.70) / 0.30;
-            const opacity = Math.max(0, 1 - exitProgress * 1.5);
-            const translateY = -exitProgress * 60;
-            contentWrap.style.opacity = `${opacity.toFixed(3)}`;
-            contentWrap.style.transform = `translate3d(0, ${translateY.toFixed(1)}px, 0)`;
+          if (clamped >= 0.72) {
+            const exit = (clamped - 0.72) / 0.28;
+            contentWrap.style.opacity = `${Math.max(0, 1 - exit * 1.45).toFixed(3)}`;
+            contentWrap.style.transform = `translate3d(0, ${(-exit * 55).toFixed(1)}px, 0)`;
           } else {
             contentWrap.style.opacity = "1";
             contentWrap.style.transform = "translate3d(0, 0, 0)";
@@ -280,46 +367,15 @@ export function Hero() {
         }
       };
 
-      // Initial frame setup
       applyScrollState(0);
 
-      // Entrance animation on mount
       const tl = gsap.timeline({ defaults: { ease: "power3.out" } });
-      tl.from(".hero-telemetry-tag", {
-        opacity: 0,
-        y: -15,
-        duration: 0.8,
-      })
-        .from(
-          ".hero-word-first",
-          {
-            yPercent: 100,
-            opacity: 0,
-            duration: 1.1,
-          },
-          "-=0.4"
-        )
-        .from(
-          ".hero-word-second",
-          {
-            yPercent: 100,
-            opacity: 0,
-            duration: 1.1,
-          },
-          "-=0.8"
-        )
-        .from(
-          ".hero-footer-bar",
-          {
-            opacity: 0,
-            y: 20,
-            duration: 0.9,
-          },
-          "-=0.6"
-        );
+      tl.from(".hero-telemetry-tag", { opacity: 0, y: -14, duration: 0.7 })
+        .from(".hero-word-first", { yPercent: 85, opacity: 0, duration: 0.95 }, "-=0.35")
+        .from(".hero-word-second", { yPercent: 85, opacity: 0, duration: 0.95 }, "-=0.72")
+        .from(".hero-footer-bar", { opacity: 0, y: 18, duration: 0.8 }, "-=0.5");
 
-      let stInstance: ScrollTrigger | null = null;
-      stInstance = ScrollTrigger.create({
+      const st = ScrollTrigger.create({
         trigger: section,
         start: "top top",
         end: "bottom bottom",
@@ -327,17 +383,11 @@ export function Hero() {
         pinSpacing: false,
         anticipatePin: 1,
         scrub: 0.5,
-        onUpdate: (self) => {
-          applyScrollState(self.progress);
-        },
-        onRefresh: (self) => {
-          applyScrollState(self ? self.progress : (stInstance ? stInstance.progress : 0));
-        },
+        onUpdate: (self) => applyScrollState(self.progress),
+        onRefresh: (self) => applyScrollState(self ? self.progress : 0),
       });
 
-      return () => {
-        if (stInstance) stInstance.kill();
-      };
+      return () => st.kill();
     },
     { scope: sectionRef }
   );
@@ -347,187 +397,221 @@ export function Hero() {
       id="hero"
       ref={sectionRef}
       className="relative w-full bg-eclipse-black text-porcelain"
-      style={{ height: "220vh" }}
-      aria-label="Rayhan Khan : Portfolio Introduction"
+      style={{ height: "215vh" }}
+      aria-label="Rayhan Khan: Portfolio Introduction"
     >
-      {/* Pinned Viewport Stage */}
       <div
         ref={stageRef}
-        className="w-full h-screen overflow-hidden flex flex-col justify-between relative z-10 px-6 md:px-14 py-8 md:py-12 will-change-transform select-none"
+        className="w-full h-screen overflow-hidden flex flex-col justify-between relative z-10 px-5 sm:px-8 md:px-14 pt-16 pb-5 md:pt-20 md:pb-6 will-change-transform"
       >
-        {/* Living Background Frame Sequence Canvas */}
+        {/* Scroll-scrubbed background frame sequence */}
         <canvas
           ref={canvasRef}
           className="absolute inset-0 w-full h-full object-cover block select-none pointer-events-none z-0"
         />
 
-        {/* Ambient Dark Gradient Overlays for High Legibility */}
-        <div className="absolute inset-0 bg-gradient-to-b from-eclipse-black/85 via-eclipse-black/45 to-eclipse-black/90 pointer-events-none z-0" />
-        <div className="absolute inset-0 bg-radial-gradient pointer-events-none opacity-40 z-0" />
+        {/* Atmospheric gradients */}
+        <div className="absolute inset-0 bg-gradient-to-b from-eclipse-black/92 via-eclipse-black/68 to-eclipse-black/95 pointer-events-none z-0" />
+        <div
+          className="absolute inset-0 pointer-events-none z-0"
+          style={{
+            background:
+              "radial-gradient(circle at 50% 42%, transparent 18%, rgb(var(--rgb-eclipse-black) / 0.78) 100%)",
+          }}
+        />
+        <div className="absolute inset-0 archive-grid-bg pointer-events-none z-0 opacity-50" />
 
-        {/* ============================================================
-            FLOWING TEXT MARQUEE LAYERS (Cinematic Spatial Depth)
-            ============================================================ */}
-        <div className="absolute inset-0 flex flex-col justify-around pointer-events-none overflow-hidden z-[1] opacity-[0.06] select-none">
-          {/* Upper Flowing Ticker (Drifts Left on Scroll) */}
+        {/* Subtle interactive particle constellation */}
+        <canvas
+          ref={particleCanvasRef}
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full pointer-events-none z-[2]"
+        />
+
+        {/* Counter-drifting Matisse EB watermark tickers */}
+        <div className="absolute inset-0 flex flex-col justify-around pointer-events-none overflow-hidden z-[1] opacity-[0.055] select-none">
           <div
             ref={tickerTopRef}
-            className="whitespace-nowrap font-syne font-black uppercase text-[12vw] tracking-tighter will-change-transform leading-none text-porcelain"
+            className="whitespace-nowrap font-matisse-condensed uppercase text-[12vw] tracking-tight will-change-transform leading-none text-porcelain"
           >
-            AUTONOMOUS AI SYSTEMS &nbsp;&bull;&nbsp; COMPUTER VISION &nbsp;&bull;&nbsp; DISTRIBUTED BACKENDS &nbsp;&bull;&nbsp; EDGE INFERENCE &nbsp;&bull;&nbsp; FULL-STACK SYSTEMS &nbsp;&bull;&nbsp;
+            AUTONOMOUS AI / COMPUTER VISION / DISTRIBUTED BACKENDS / EDGE INFERENCE /
           </div>
-
-          {/* Lower Flowing Ticker (Drifts Right on Scroll) */}
           <div
             ref={tickerBottomRef}
-            className="whitespace-nowrap font-syne font-black uppercase text-[12vw] tracking-tighter will-change-transform leading-none text-ember"
+            className="whitespace-nowrap font-matisse-condensed uppercase text-[12vw] tracking-tight will-change-transform leading-none text-ember"
           >
-            FASTAPI &nbsp;&bull;&nbsp; PYTORCH &nbsp;&bull;&nbsp; NEXT.JS &nbsp;&bull;&nbsp; DINOV2 &nbsp;&bull;&nbsp; POSTGRESQL &nbsp;&bull;&nbsp; RASTERIO &nbsp;&bull;&nbsp; LANGGRAPH &nbsp;&bull;&nbsp;
+            FASTAPI / PYTORCH / NEXT.JS / DINOV2 / POSTGRESQL / RASTERIO / LANGGRAPH /
           </div>
         </div>
 
-        {/* Foreground Content Wrapper (Elevated & Responsive) */}
+        {/* Main Content */}
         <div
           ref={contentWrapRef}
           className="relative z-10 w-full max-w-[1400px] mx-auto h-full flex flex-col justify-between will-change-[opacity,transform]"
         >
-          {/* Top Bar : Clean Identity & Real Status */}
-          <div className="hero-telemetry-tag flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-gunmetal/80 text-xs font-mono text-steel">
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <span className="font-heading font-bold text-porcelain tracking-wider uppercase text-xs">
-                RAYHAN KHAN
+          {/* Top Telemetry Strip */}
+          <div className="hero-telemetry-tag flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-gunmetal/80 text-xs">
+            <div className="flex items-center gap-3">
+              <span className="font-matisse text-sm text-ember select-none">零</span>
+              <span className="font-hywenhei text-porcelain tracking-wide">
+                NOIDA, UTTAR PRADESH, INDIA
               </span>
-              <span className="text-steel/40 hidden sm:inline">&bull;</span>
-              <span className="text-steel-light font-mono text-[11px]">NOIDA, UTTAR PRADESH, INDIA</span>
             </div>
 
-            <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-burgundy/40 border border-ember/30">
-              <span className="w-1.5 h-1.5 rounded-full bg-ember animate-pulse" />
-              <span className="text-porcelain uppercase tracking-widest text-[11px] font-mono font-medium">
-                AVAILABLE FOR ENGINEERING ROLES
-              </span>
+            <div className="flex items-center gap-3">
+              <RelicGlyph id="primogem" />
+              <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-eclipse-black/90 border border-ember/55 shadow-lg">
+                <span className="w-1.5 h-1.5 rounded-full bg-ember animate-pulse" />
+                <span className="font-cyberpunk text-[10px] tracking-[0.2em] text-porcelain">
+                  ONLINE
+                </span>
+              </div>
             </div>
           </div>
 
-          {/* Central Stage: Integrated Monumental Stack with Centred Portrait Anchor */}
-          <div className="my-auto py-4 md:py-6 flex flex-col items-center text-center justify-center relative z-10 w-full">
-            <h1 className="font-display text-[clamp(3.8rem,11.5vw,12.5rem)] font-extrabold uppercase leading-[0.80] tracking-tight text-porcelain select-none">
-              <span className="hero-word-first block">
-                RAYHAN
+          {/* Center Monumental Composition */}
+          <div className="my-auto py-2 flex flex-col items-center text-center justify-center relative z-10 w-full">
+            <div className="flex items-center gap-3 mb-2">
+              <span className="hidden sm:inline-block h-px w-10 bg-ember/50" />
+              <span className="font-silksong text-[10px] sm:text-xs uppercase tracking-[0.22em] text-porcelain/90 px-2.5 py-0.5 rounded bg-eclipse-black/55">
+                Software Engineer · AI Systems Architect
               </span>
+              <span className="hidden sm:inline-block h-px w-10 bg-ember/50" />
+            </div>
+
+            <h1 className="font-matisse-condensed text-[clamp(3.1rem,9.2vw,9.2rem)] uppercase leading-[0.86] tracking-tight text-porcelain select-none">
+              <span className="hero-word-first block">RAYHAN</span>
             </h1>
 
-            {/* Centred Portrait Anchor with Ambient Crimson Halo & 3D Pointer Tilt (analog-editorial reference) */}
-            <div className="hero-portrait-stage relative flex justify-center items-center -my-3 sm:-my-6 z-20">
-              <div className="absolute w-72 h-72 rounded-full bg-crimson/20 blur-3xl pointer-events-none" />
-
+            {/* Centered Portrait with Filigree Frame & 3D Tilt */}
+            <div className="hero-portrait-stage relative flex justify-center items-center my-1.5 sm:my-1 z-20">
+              <div className="absolute w-64 h-64 rounded-full bg-crimson/22 blur-3xl pointer-events-none" />
               <Tilt3DCard maxTilt={5} scale={1.02} glare={true} className="relative z-10">
-                <div className="relative w-[200px] h-[250px] sm:w-[240px] sm:h-[300px] md:w-[270px] md:h-[340px] hero-portrait-mask flex items-end justify-center">
+                <div className="film-bracket relative w-[165px] h-[200px] sm:w-[205px] sm:h-[245px] md:w-[220px] md:h-[265px] hero-portrait-mask flex items-end justify-center border border-gunmetal/70 bg-eclipse-black/50 shadow-2xl">
                   <img
                     src="/rayhan-headshot.jpg"
                     alt="Rayhan Khan"
-                    className="w-full h-full object-cover object-top select-none pointer-events-none filter contrast-105 brightness-95"
+                    className="w-full h-full object-cover object-top select-none pointer-events-none contrast-105 brightness-95"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-eclipse-black/90 via-transparent to-transparent pointer-events-none" />
                 </div>
               </Tilt3DCard>
             </div>
 
-            <h1 className="font-display text-[clamp(3.8rem,11.5vw,12.5rem)] font-extrabold uppercase leading-[0.80] tracking-tight select-none z-10">
-              <span className="hero-word-second block metallic-title">
-                KHAN
-              </span>
-            </h1>
+            <p className="font-matisse-condensed text-[clamp(3.1rem,9.2vw,9.2rem)] uppercase leading-[0.86] tracking-tight select-none z-10 -mt-1">
+              <span className="hero-word-second block metallic-title">KHAN</span>
+            </p>
 
-            <div className="mt-4 max-w-2xl">
-              <span className="font-heading font-bold text-xs sm:text-sm md:text-base text-ember tracking-widest uppercase block">
-                Full-Stack Systems &amp; Applied Machine Learning Engineer
-              </span>
-              <div className="flex flex-wrap justify-center gap-2 mt-3 font-mono text-[11px] text-steel-light">
-                <span className="px-2.5 py-1 rounded bg-gunmetal/40 border border-gunmetal/80 text-porcelain">
-                  FastAPI
-                </span>
-                <span className="px-2.5 py-1 rounded bg-gunmetal/40 border border-gunmetal/80 text-porcelain">
-                  PyTorch
-                </span>
-                <span className="px-2.5 py-1 rounded bg-gunmetal/40 border border-gunmetal/80 text-porcelain">
-                  DINOv2
-                </span>
-                <span className="px-2.5 py-1 rounded bg-gunmetal/40 border border-gunmetal/80 text-porcelain">
-                  Next.js
-                </span>
-                <span className="px-2.5 py-1 rounded bg-gunmetal/40 border border-gunmetal/80 text-porcelain">
-                  PostgreSQL
-                </span>
+            {/* Interactive Discipline Lens Switcher */}
+            <div className="mt-3 flex flex-col items-center gap-2 max-w-xl">
+              <div className="inline-flex items-center gap-1 p-1 rounded-full bg-eclipse-black/90 border border-gunmetal-border shadow-lg">
+                {DISCIPLINES.map((d) => {
+                  const active = discipline.id === d.id;
+                  return (
+                    <button
+                      key={d.id}
+                      type="button"
+                      onClick={() => {
+                        setDiscipline(d);
+                        soundEngine.tick();
+                      }}
+                      className={`px-3.5 py-1 rounded-full text-[11px] font-hywenhei transition-colors ${
+                        active
+                          ? "bg-crimson text-porcelain"
+                          : "text-steel hover:text-porcelain"
+                      }`}
+                    >
+                      {d.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="font-hywenhei text-xs sm:text-sm text-porcelain/90 leading-relaxed min-h-[2.4em] px-3 py-1 rounded-lg bg-eclipse-black/65">
+                {discipline.line}
+              </p>
+              <div className="flex flex-wrap justify-center gap-1.5">
+                {discipline.tags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="px-2.5 py-0.5 rounded bg-eclipse-surface/80 border border-gunmetal font-mojangles text-[10px] text-steel-light"
+                  >
+                    {tag}
+                  </span>
+                ))}
               </div>
             </div>
           </div>
 
-          {/* Bottom Editorial Panel & Action Navigation */}
-          <div className="hero-footer-bar pt-6 border-t border-gunmetal/80 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-            <div className="max-w-xl space-y-2">
-              <span className="font-heading text-xs uppercase tracking-widest text-ember font-bold block">
-                ENGINEERING ETHOS
-              </span>
-              <p className="font-sans text-xs sm:text-sm md:text-base text-steel-light leading-relaxed">
-                Engineering resilient backend architectures and integrating deep learning inference models into production applications.
-              </p>
-            </div>
-
-            {/* Action Buttons with Magnetic Pointer Attraction (ECHO reference) */}
-            <div className="flex flex-wrap items-center gap-3 sm:gap-4 shrink-0">
+          {/* Bottom Action Dock */}
+          <div className="hero-footer-bar pt-4 border-t border-gunmetal/80 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center gap-2.5">
               <MagneticButton pullStrength={10}>
                 <a
-                  href="#about"
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-crimson hover:bg-crimson-hover text-porcelain font-sans font-medium text-xs uppercase tracking-wider transition-colors shadow-sm"
+                  href="#projects"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-crimson hover:bg-crimson-hover text-porcelain font-hywenhei text-xs uppercase tracking-wider transition-colors"
                 >
-                  <span>Explore Systems</span>
+                  <span>Explore Archive</span>
                   <IconArrowRight className="w-3.5 h-3.5 rotate-90" />
                 </a>
               </MagneticButton>
 
               <MagneticButton pullStrength={8}>
                 <a
-                  href="/resume.pdf"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-block px-5 py-3 rounded-full border border-gunmetal hover:border-steel bg-eclipse-surface/80 text-porcelain font-sans font-medium text-xs uppercase tracking-wider transition-colors"
+                  href="#arcade"
+                  data-cursor="play"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border border-ember/50 hover:border-ember bg-eclipse-surface/90 text-ember font-mojangles text-[11px] transition-colors"
                 >
-                  Resume
+                  <span>PLAY ARCADE</span>
                 </a>
               </MagneticButton>
 
-              <MagneticButton pullStrength={8}>
-                <a
-                  href={profile.social.github}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-block px-5 py-3 rounded-full border border-gunmetal hover:border-steel bg-eclipse-surface/80 text-steel hover:text-porcelain font-sans font-medium text-xs uppercase tracking-wider transition-colors"
-                >
-                  GitHub
-                </a>
-              </MagneticButton>
+              <button
+                type="button"
+                onClick={() => setTerminalOpen(true)}
+                className="hidden sm:inline-flex items-center gap-2 px-3.5 py-2.5 rounded-full border border-gunmetal hover:border-steel bg-eclipse-black/70 text-steel hover:text-porcelain font-mojangles text-[10px] transition-colors"
+              >
+                <span>PRESS ~ FOR TERMINAL</span>
+              </button>
+            </div>
 
-              <MagneticButton pullStrength={8}>
-                <a
-                  href={profile.social.linkedin}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-block px-5 py-3 rounded-full border border-gunmetal hover:border-steel bg-eclipse-surface/80 text-steel hover:text-porcelain font-sans font-medium text-xs uppercase tracking-wider transition-colors"
-                >
-                  LinkedIn
-                </a>
-              </MagneticButton>
+            <div className="flex items-center gap-2 text-xs font-hywenhei text-steel-light bg-eclipse-black/80 px-3.5 py-1.5 rounded-full border border-gunmetal/80">
+              <a
+                href={profile.social.github}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-1.5 hover:text-porcelain transition-colors"
+              >
+                GitHub
+              </a>
+              <span className="text-gunmetal-border">/</span>
+              <a
+                href={profile.social.linkedin}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-1.5 hover:text-porcelain transition-colors"
+              >
+                LinkedIn
+              </a>
+              <span className="text-gunmetal-border">/</span>
+              <a
+                href={profile.social.leetcode}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-1.5 hover:text-porcelain transition-colors"
+              >
+                LeetCode
+              </a>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Continuous Bottom Horizon Blend : Seamlessly bridges hero into About (ECHO reference) */}
+      {/* Bottom Horizon Blend */}
       <div
         className="absolute inset-x-0 bottom-0 h-28 pointer-events-none z-30"
         style={{
-          background: "linear-gradient(to bottom, transparent 0%, rgba(17, 13, 19, 0.7) 45%, #110D13 100%)",
+          background:
+            "linear-gradient(to bottom, transparent 0%, rgb(var(--rgb-eclipse-black) / 0.72) 45%, rgb(var(--rgb-eclipse-black)) 100%)",
         }}
         aria-hidden="true"
       />

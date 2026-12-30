@@ -3,6 +3,12 @@ import "./globals.css";
 import { Navigation } from "@/components/ui/Navigation";
 import { Footer } from "@/components/ui/Footer";
 import { SmoothScrollProvider } from "@/components/providers/SmoothScrollProvider";
+import { UniverseProvider } from "@/components/providers/UniverseProvider";
+import { ArchiveTerminal } from "@/components/ui/ArchiveTerminal";
+import { TrophyDrawer } from "@/components/ui/TrophyDrawer";
+import { CodexOverlay } from "@/components/ui/CodexOverlay";
+import { AchievementToast } from "@/components/ui/AchievementToast";
+import { AmbientCursorFX } from "@/components/ui/AmbientCursorFX";
 import { Analytics } from "@vercel/analytics/next";
 
 export const metadata: Metadata = {
@@ -119,13 +125,20 @@ export default function RootLayout({
         >
           Skip to main content
         </a>
-        <SmoothScrollProvider>
-          <Navigation />
-          <main className="flex-1 w-full" id="main-content">
-            {children}
-          </main>
-          <Footer />
-        </SmoothScrollProvider>
+        <UniverseProvider>
+          <SmoothScrollProvider>
+            <AmbientCursorFX />
+            <Navigation />
+            <main className="flex-1 w-full" id="main-content">
+              {children}
+            </main>
+            <Footer />
+            <ArchiveTerminal />
+            <TrophyDrawer />
+            <CodexOverlay />
+            <AchievementToast />
+          </SmoothScrollProvider>
+        </UniverseProvider>
         <Analytics />
       </body>
     </html>

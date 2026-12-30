@@ -5,10 +5,6 @@ import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { profile } from "@/content/profile";
-
-if (typeof window !== "undefined") {
-  gsap.registerPlugin(ScrollTrigger);
-}
 import {
   IconGitHub,
   IconLinkedIn,
@@ -18,33 +14,39 @@ import {
 } from "../ui/CustomIcons";
 import { MagneticButton } from "../ui/MagneticButton";
 import { SpotlightLuminance } from "../ui/SpotlightLuminance";
+import { useUniverse } from "@/components/providers/UniverseProvider";
+import { soundEngine } from "@/lib/sound";
+
+if (typeof window !== "undefined") {
+  gsap.registerPlugin(ScrollTrigger);
+}
 
 export function Contact() {
   const [copied, setCopied] = useState(false);
+  const { pushToast, setTerminalOpen } = useUniverse();
   const containerRef = useRef<HTMLElement>(null);
 
   const copyEmail = () => {
-    navigator.clipboard.writeText(profile.email);
+    navigator.clipboard.writeText(profile.email).catch(() => {});
     setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
+    soundEngine.success();
+    pushToast({
+      kind: "info",
+      title: "COPIED TO CLIPBOARD",
+      subtitle: profile.email,
+    });
+    setTimeout(() => setCopied(false), 2600);
   };
 
   useGSAP(
     () => {
-      const prefersReducedMotion = window.matchMedia(
-        "(prefers-reduced-motion: reduce)"
-      ).matches;
-      if (prefersReducedMotion) return;
-
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       gsap.from(".contact-fade", {
-        scrollTrigger: {
-          trigger: containerRef.current,
-          start: "top 75%",
-        },
-        y: 35,
+        scrollTrigger: { trigger: containerRef.current, start: "top 80%" },
+        y: 28,
         opacity: 0,
-        duration: 0.9,
-        stagger: 0.15,
+        duration: 0.8,
+        stagger: 0.12,
         ease: "power2.out",
       });
     },
@@ -55,130 +57,125 @@ export function Contact() {
     <section
       id="contact"
       ref={containerRef}
-      className="py-24 md:py-36 px-6 md:px-12 max-w-7xl mx-auto border-t border-gunmetal/60"
+      className="py-24 md:py-32 px-6 md:px-12 max-w-7xl mx-auto border-t border-gunmetal/60"
     >
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
-        {/* Left: Closing Bold Statement */}
         <div className="lg:col-span-7 space-y-6 contact-fade">
-          <span className="font-heading text-xs uppercase tracking-widest text-ember font-bold block">
-            INITIATE COLLABORATION
-          </span>
+          <div className="flex items-center gap-3">
+            <span className="font-cyberpunk text-[10px] tracking-[0.2em] text-ember">
+              SIGNAL
+            </span>
+            <span className="font-matisse text-xs text-steel/70">最終章</span>
+          </div>
 
-          <h2 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-display font-extrabold uppercase tracking-tight leading-[0.92] select-none">
-            <span className="block text-porcelain">LET&apos;S TALK &bull;</span>
-            <span className="block metallic-title mt-2">LET&apos;S BUILD</span>
+          <h2 className="text-4xl sm:text-6xl lg:text-7xl font-matisse-condensed uppercase tracking-tight leading-[0.88] select-none">
+            <span className="block text-porcelain">Final Transmission</span>
+            <span className="block metallic-title mt-2">
+              Let<span className="font-hywenhei inline-block -mx-0.5">&rsquo;</span>s Build
+            </span>
           </h2>
 
-          <p className="text-base md:text-lg text-steel-light max-w-xl leading-relaxed">
-            I am currently open to software engineering opportunities, collaborative systems research, and challenging full-stack or machine learning initiatives.
+          <p className="font-hywenhei text-base md:text-lg text-steel-light max-w-xl leading-relaxed">
+            Open to software engineering roles, applied AI research collaborations, and ambitious full-stack builds.
           </p>
 
-          <div className="pt-4 flex flex-wrap gap-4">
-            <MagneticButton strength={0.3} radius={85}>
+          <div className="pt-3 flex flex-wrap gap-3">
+            <MagneticButton strength={0.3} radius={80}>
               <button
+                type="button"
                 onClick={copyEmail}
-                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-crimson hover:bg-crimson-hover text-porcelain font-sans font-medium text-xs uppercase tracking-wider transition-colors shadow-sm focus:ring-1 focus:ring-ember"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-crimson hover:bg-crimson-hover text-porcelain font-hywenhei text-xs uppercase tracking-wider transition-colors"
               >
                 <IconTerminal className="w-4 h-4" />
-                <span>{copied ? "Address Copied to Clipboard" : "Copy Direct Email"}</span>
+                <span>{copied ? "Email Copied" : "Copy Email"}</span>
               </button>
             </MagneticButton>
 
-            <MagneticButton strength={0.3} radius={85}>
+            <MagneticButton strength={0.3} radius={80}>
               <a
                 href={`mailto:${profile.email}`}
-                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-gunmetal hover:bg-gunmetal-border text-porcelain font-sans font-medium text-xs uppercase tracking-wider transition-colors"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-gunmetal hover:bg-gunmetal-border text-porcelain font-hywenhei text-xs uppercase tracking-wider transition-colors"
               >
-                <span>Open Mail Client</span>
+                <span>Open Mail</span>
                 <IconExternalLink className="w-3.5 h-3.5 text-steel" />
               </a>
             </MagneticButton>
+
+            <button
+              type="button"
+              onClick={() => setTerminalOpen(true)}
+              className="px-4 py-3 rounded-full border border-gunmetal hover:border-ember text-steel-light hover:text-ember font-mojangles text-[11px] transition-colors"
+            >
+              OPEN SHELL
+            </button>
           </div>
         </div>
 
-        {/* Right: Verified Coordinates & Profiles */}
         <div className="lg:col-span-5 contact-fade">
           <SpotlightLuminance
             spotlightColor="rgba(165, 31, 48, 0.16)"
-            borderHighlightColor="rgba(255, 73, 61, 0.4)"
-            spotlightRadius={300}
+            borderHighlightColor="rgba(255, 73, 61, 0.45)"
+            spotlightRadius={280}
             className="rounded-xl"
           >
-            <div className="p-6 md:p-8 rounded-xl bg-eclipse-surface border border-gunmetal space-y-6">
-              <h3 className="font-heading text-xs uppercase tracking-wider text-porcelain font-bold pb-3 border-b border-gunmetal/60">
-                Direct Routing
-              </h3>
+            <div className="p-6 md:p-8 rounded-xl bg-eclipse-surface border border-gunmetal-border space-y-6">
+              <div className="flex items-center justify-between pb-3 border-b border-gunmetal/60">
+                <h3 className="font-silksong text-xs uppercase tracking-[0.16em] text-porcelain">
+                  Direct Coordinates
+                </h3>
+                <span className="font-cyberpunk text-[9px] tracking-[0.2em] text-ember">
+                  OPEN
+                </span>
+              </div>
 
-              <div className="space-y-4 text-sm font-mono">
+              <div className="space-y-4">
                 <div>
-                  <span className="text-xs text-steel/70 uppercase block mb-1">Electronic Mail</span>
+                  <span className="font-mojangles text-[10px] text-steel uppercase block mb-1">
+                    EMAIL
+                  </span>
                   <a
                     href={`mailto:${profile.email}`}
-                    className="text-porcelain hover:text-ember transition-colors"
+                    className="font-hywenhei text-sm text-porcelain hover:text-ember transition-colors break-all"
                   >
                     {profile.email}
                   </a>
                 </div>
-
                 <div>
-                  <span className="text-xs text-steel/70 uppercase block mb-1">Primary Location</span>
-                  <p className="text-porcelain font-sans font-medium">
-                    {profile.location}
-                  </p>
+                  <span className="font-mojangles text-[10px] text-steel uppercase block mb-1">
+                    BASE
+                  </span>
+                  <p className="font-hywenhei text-sm text-porcelain">{profile.location}</p>
                 </div>
-
                 <div>
-                  <span className="text-xs text-steel/70 uppercase block mb-1">Availability</span>
-                  <p className="text-steel-light font-sans text-xs">
-                    Open to Full-Time Engineering Roles &amp; Remote Teams Worldwide
+                  <span className="font-mojangles text-[10px] text-steel uppercase block mb-1">
+                    AVAILABILITY
+                  </span>
+                  <p className="font-hywenhei text-xs text-steel-light">
+                    Full-time engineering roles, internships, and remote collaborations.
                   </p>
                 </div>
               </div>
 
-              <div className="pt-4 border-t border-gunmetal/60">
-                <span className="text-xs font-sans text-steel/70 uppercase block mb-3">
-                  Verified Profiles
-                </span>
-                <div className="flex flex-col space-y-2 text-xs font-sans font-medium">
+              <div className="pt-4 border-t border-gunmetal/60 space-y-2">
+                {[
+                  { label: "GitHub", href: profile.social.github, Icon: IconGitHub },
+                  { label: "LinkedIn", href: profile.social.linkedin, Icon: IconLinkedIn },
+                  { label: "LeetCode", href: profile.social.leetcode, Icon: IconLeetCode },
+                ].map(({ label, href, Icon }) => (
                   <a
-                    href={profile.social.github}
+                    key={label}
+                    href={href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center justify-between p-3 rounded-lg bg-eclipse-elevated border border-gunmetal/50 hover:border-crimson/50 text-steel hover:text-porcelain transition-colors"
+                    className="flex items-center justify-between p-3 rounded-lg bg-eclipse-elevated border border-gunmetal/60 hover:border-ember/60 text-steel-light hover:text-porcelain font-hywenhei text-xs transition-colors"
                   >
-                    <div className="flex items-center gap-2">
-                      <IconGitHub className="w-4 h-4 text-crimson" />
-                      <span>GitHub Profile</span>
-                    </div>
-                    <IconExternalLink className="w-3.5 h-3.5 text-steel/60" />
+                    <span className="flex items-center gap-2.5">
+                      <Icon className="w-4 h-4 text-ember" />
+                      {label}
+                    </span>
+                    <IconExternalLink className="w-3.5 h-3.5 text-steel/70" />
                   </a>
-
-                  <a
-                    href={profile.social.linkedin}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-between p-3 rounded-lg bg-eclipse-elevated border border-gunmetal/50 hover:border-crimson/50 text-steel hover:text-porcelain transition-colors"
-                  >
-                    <div className="flex items-center gap-2">
-                      <IconLinkedIn className="w-4 h-4 text-crimson" />
-                      <span>LinkedIn Network</span>
-                    </div>
-                    <IconExternalLink className="w-3.5 h-3.5 text-steel/60" />
-                  </a>
-
-                  <a
-                    href={profile.social.leetcode}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-between p-3 rounded-lg bg-eclipse-elevated border border-gunmetal/50 hover:border-crimson/50 text-steel hover:text-porcelain transition-colors"
-                  >
-                    <div className="flex items-center gap-2">
-                      <IconLeetCode className="w-4 h-4 text-crimson" />
-                      <span>LeetCode Algorithms</span>
-                    </div>
-                    <IconExternalLink className="w-3.5 h-3.5 text-steel/60" />
-                  </a>
-                </div>
+                ))}
               </div>
             </div>
           </SpotlightLuminance>

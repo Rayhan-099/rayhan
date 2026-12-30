@@ -8,6 +8,7 @@ import { Skills } from "@/components/sections/Skills";
 import { Achievements } from "@/components/sections/Achievements";
 import { Education } from "@/components/sections/Education";
 import { Certifications } from "@/components/sections/Certifications";
+import { Arcade } from "@/components/sections/Arcade";
 import { Contact } from "@/components/sections/Contact";
 
 export default function Home() {
@@ -22,6 +23,7 @@ export default function Home() {
       <Achievements />
       <Education />
       <Certifications />
+      <Arcade />
       <Contact />
     </div>
   );
